@@ -9,6 +9,7 @@ import type { DeliveryRequest } from '@/app/_lib/delivery';
 import type { Viewer } from '@/app/_lib/viewer';
 import { addDays, formatDM, type PackingResult } from '@/core/packing';
 import { cribsForCard } from '@/core/cribs';
+import { CribReturnReminder } from './CribReturnReminder';
 import { CLEANING_AHEAD_DAYS, NOTE_AHEAD_DAYS } from '@/app/_lib/ahead';
 import { dayLabel, dayWord, packedOf, sk } from '@/core/i18n/sk';
 import { useRouter } from 'next/navigation';
@@ -647,6 +648,8 @@ export function Board({ initial, viewer }: { initial: BoardData; viewer: Viewer 
         </nav>
       </header>
 
+      {/* cots past check-out not ticked back yet: on top, so customer service checks with the cleaners (Martina, 2026-12-03) */}
+      <CribReturnReminder loans={data.cribs ?? []} today={data.today} />
       {/* no "Dnes v práčovni" overview (Martina, 2026-10-30); only the filter note stays */}
       {effectiveCleaner && <p className="li-selection-note">Prehľad je filtrovaný podľa vybranej upratovacej služby.</p>}
       <section className="contact" aria-label={sk.contact.title}>

@@ -416,3 +416,11 @@ td input.lbl{width:190px;text-align:left}
 .crib-on-card.is-back{background:#EEF2EC;color:#173E2C;border-left-color:#173E2C}
 .crib-on-card-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .crib-on-card-link{color:inherit;font-weight:700;font-size:13px;min-height:32px;display:inline-flex;align-items:center}
+.crib-history-link{font-weight:700;color:#173E2C;min-height:40px;display:inline-flex;align-items:center}
+/* "Odklikni vrátenie postieliek" on top of the board and of Postieľky (Martina, 2026-12-03) */
+.crib-reminder{margin:10px 0;padding:12px 14px;border-radius:14px;background:#FDE9DC;color:#9A3F07;border:2px solid #F46D16;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.crib-reminder.is-late{background:#FEF3F2;color:#B42318;border-color:#B42318}
+.crib-reminder ul{margin:0;padding-left:18px}
+.crib-reminder-late{color:#B42318}
+.crib-reminder-link{font-weight:800;color:inherit;min-height:40px;display:inline-flex;align-items:center}
+.crib-return-hint{margin:0;font-weight:700;color:#9A3F07}

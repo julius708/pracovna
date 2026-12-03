@@ -238,7 +238,7 @@ export async function loadBoard(viewer: Viewer): Promise<BoardData> {
       .map((r) => ({ id: r.id, date: r.date, listing_id: r.listing_id, listing_name: r.listing_name, text: r.text, author: r.author, author_name: r.author_name, created_at: r.created_at, delivered_at: r.delivered_at, delivered_by_name: r.delivered_by_name })),
     cleaned: [],
     cribs: ((repo as MemoryRepo).cribLoans ?? [])
-      .filter((l) => !l.removed_at && l.status !== 'returned' && l.checkout >= addDays(dates[0], -1) && l.arrival <= addDays(dates[dates.length - 1], 31))
+      .filter((l) => !l.removed_at && l.status !== 'returned' && l.arrival <= addDays(dates[dates.length - 1], 31))
       .map((l): CribLoan => ({ id: l.id, listing_id: l.listing_id, listing_name: l.listing_name, arrival: l.arrival, checkout: l.checkout, sets: l.sets, note: l.note, status: l.status, picked_by: l.picked_by, picked_on: l.picked_on, missing: l.missing, author_name: l.author_name, created_at: l.created_at })),
     status: { lastOkSyncAt: lastOk, consecutiveFailures: failures ?? 0 },
     loadedAt,
@@ -257,7 +257,6 @@ async function loadBoardCribs(db: { from: ServerDb['from'] }, dates: readonly Ym
       .from('crib_loans')
       .select('id, listing_id, listing_name, arrival, checkout, sets, note, status, picked_by, picked_on, missing, author_name, created_at')
       .neq('status', 'returned')
-      .gte('checkout', addDays(dates[0], -1))
       .lte('arrival', addDays(dates[dates.length - 1], 31));
     if (r.error || !r.data) return [];
     return (r.data as CribLoan[]).map((l) => ({ ...l, arrival: String(l.arrival).slice(0, 10), checkout: String(l.checkout).slice(0, 10) }));

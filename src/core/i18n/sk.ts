@@ -333,6 +333,26 @@ export const sk = {
     history: 'História',
     status: { reported: 'Nahlásené', prepared: 'Pripravené', on_site: 'Na byte', returned: 'Vrátené', removed: 'Zrušené' } as Record<string, string>,
     missingLabel: 'Chýba:',
+    historyLink: '📜 História postieliek – kam išli',
+    /** Cots past check-out not ticked back yet (Martina, 2026-12-03). */
+    reminder: {
+      title: (n: number) => `Odklikni vrátenie ${n === 1 ? 'postieľky' : 'postieliek'} (${n})`,
+      hint: 'Over s upratovačom, či postieľku priniesol späť do práčovne, a potom ju v Postieľkach odklikni ako Vrátenú.',
+      line: (sets: number, day: string) => `${sets}× · check-out ${day}`,
+      who: (name: string) => `odniesol(a) ${name}`,
+      late: 'check-out prešiel!',
+      open: 'Otvoriť Postieľky a odkliknúť →',
+    },
+    returnHint: 'Pred odkliknutím over s upratovačom, či postieľku priniesol, a skontroluj sadu.',
+    historyTitle: 'História postieliek',
+    backToCribs: '← Späť na Postieľky',
+    month: 'Mesiac',
+    allFlats: 'všetky byty',
+    show: 'Zobraziť',
+    historySummary: (loans: number, sets: number) => `${loans} ${loans === 1 ? 'záznam' : loans < 5 && loans > 0 ? 'záznamy' : 'záznamov'} · spolu ${sets} ${sets === 1 ? 'sada' : sets < 5 && sets > 0 ? 'sady' : 'sád'}`,
+    historyEmpty: 'V tomto mesiaci žiadne postieľky.',
+    returnedComplete: 'Vrátené – kompletné',
+    returnedMissingShort: 'Vrátené – chýba',
     /** The line on a flat's packing card (Martina, 2026-12-03). */
     card: {
       full: (n: number) => `+ ${n}× postieľka s matracom (plachta, paplón, vankúš, obliečky)`,

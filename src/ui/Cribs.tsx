@@ -20,7 +20,9 @@ import {
 } from '@/core/cribs';
 import { addDays, formatDM, formatHM, todayInTz, weekdayShort } from '@/core/packing';
 import { sk } from '@/core/i18n/sk';
+import { BASE } from '@/lib/base';
 import { newActionId } from './action-id';
+import { CribReturnReminder } from './CribReturnReminder';
 
 const t = sk.cribs;
 const dm = (d: string) => `${weekdayShort(d)} ${formatDM(d)}`;
@@ -66,6 +68,11 @@ export function Cribs({ data }: { data: CribData }) {
     <section className="sheet cribs">
       <h2>{t.title}</h2>
       <p className="cribs-intro">{t.intro}</p>
+      <p>
+        <a className="crib-history-link" href={`${BASE}/postielky/historia`}>
+          {t.historyLink}
+        </a>
+      </p>
       <div className={`cribs-free${free === 0 ? ' is-out' : ''}`} role="status">
         {t.free(free, CRIB_STOCK)}
       </div>
@@ -74,6 +81,8 @@ export function Cribs({ data }: { data: CribData }) {
           {msg.text}
         </p>
       )}
+
+      <CribReturnReminder loans={loans} today={today} link={false} />
 
       <NewLoan data={data} pending={pending} run={run} />
 
@@ -292,6 +301,7 @@ function LoanCard({
       )}
       {l.status === 'on_site' && l.checkout <= today && back > 0 && (
         <div className="crib-step">
+          <p className="crib-return-hint">{t.returnHint}</p>
           <p className="crib-hint">{t.checkReturn}</p>
           {checklist(CRIB_ITEMS)}
           <label>
