@@ -36,6 +36,7 @@ import {
   memoryUnpack,
   type StaffResult,
 } from './memory-staff';
+import { memoryAddCribLoan, memoryRemoveCribLoan, memorySetCribStatus } from './memory-cribs';
 import { DEV_ROLE_COOKIE, devLoginAllowed, getViewer, supabaseConfigured } from './viewer';
 
 export interface ActionResult extends StaffResult {
@@ -321,4 +322,28 @@ export async function logoutAction(): Promise<void> {
   }
   revalidatePath('/');
   redirect('/login');
+}
+
+/** "Postieľky" (migration 0024): report a loan; refused when a cot is missing on some night. */
+export async function addCribLoanAction(listingId: string, arrival: string, checkout: string, sets: number, note: string, actionId: string): Promise<ActionResult> {
+  return withViewer(async (viewer) => {
+    if (supabaseConfigured()) return rpc('add_crib_loan', { p_listing_id: listingId, p_arrival: arrival, p_checkout: checkout, p_sets: sets, p_note: note, p_action_id: actionId });
+    return memoryAddCribLoan(memoryRepo(), viewer, listingId, arrival, checkout, sets, note, actionId);
+  });
+}
+
+/** "Postieľky": one step forward (with the ticked items, the cleaner, what is missing) or one step back. */
+export async function setCribStatusAction(id: string, status: string, items: string[], pickedBy: string, pickedOn: string | null, missing: string): Promise<ActionResult> {
+  return withViewer(async (viewer) => {
+    if (supabaseConfigured()) return rpc('set_crib_status', { p_id: id, p_status: status, p_items: items, p_picked_by: pickedBy, p_picked_on: pickedOn, p_missing: missing });
+    return memorySetCribStatus(memoryRepo(), viewer, id, status, items, pickedBy, pickedOn, missing);
+  });
+}
+
+/** "Postieľky": remove a loan reported by mistake. */
+export async function removeCribLoanAction(id: string): Promise<ActionResult> {
+  return withViewer(async (viewer) => {
+    if (supabaseConfigured()) return rpc('remove_crib_loan', { p_id: id });
+    return memoryRemoveCribLoan(memoryRepo(), viewer, id);
+  });
 }

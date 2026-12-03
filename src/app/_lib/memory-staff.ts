@@ -20,6 +20,8 @@ export interface StaffResult {
   packed_by_name?: string | null;
   replayed?: boolean;
   checked?: Record<string, boolean>;
+  /** add_crib_loan refused with no_crib: the first night without a free cot. */
+  day?: string;
 }
 
 function event(repo: MemoryRepo, p: { id: string; date: string; listing_id: string; listing_name: string }, viewer: Viewer, e: PackageEventInsert['event'], actionId: string | null, data: Record<string, unknown>) {

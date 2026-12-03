@@ -49,6 +49,9 @@ export class MemoryRepo implements SyncRepo {
   cleaningRequests: CleaningRequestRow[] = [];
   /** "Pre Angeliku" requests (migration 0019). */
   deliveryRequests: DeliveryRequestRow[] = [];
+  /** "Postieľky" loans and their history (migration 0024); removed loans keep removed_at. */
+  cribLoans: (import('@/core/cribs').CribLoan & { removed_at: string | null; client_action_id: string | null })[] = [];
+  cribEvents: import('@/core/cribs').CribEvent[] = [];
   pushSubscriptions: PushSubscriptionRow[] = [];
   readonly tokenStore: TokenStore = createMemoryTokenStore();
   now: () => Date = () => new Date();

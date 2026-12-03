@@ -36,6 +36,7 @@ const MIG19 = readFileSync(new URL('../../supabase/migrations/0019_delivery_requ
 const MIG20 = readFileSync(new URL('../../supabase/migrations/0020_cleaning_edit.sql', import.meta.url), 'utf8');
 const MIG22 = readFileSync(new URL('../../supabase/migrations/0022_packing_history_for_staff.sql', import.meta.url), 'utf8');
 const MIG23 = readFileSync(new URL('../../supabase/migrations/0023_two_week_window.sql', import.meta.url), 'utf8');
+const MIG24 = readFileSync(new URL('../../supabase/migrations/0024_postielky.sql', import.meta.url), 'utf8');
 /** The shared LIVE-IN users and their roles as they exist in LIVE-IN Core (not created by this app's migrations). */
 const APP_USERS_STUB = `
 create or replace function auth.jwt() returns jsonb language sql stable as
@@ -138,6 +139,8 @@ describe('migrations', () => {
       expect(e22, `0022_packing_history_for_staff.sql failed: ${e22?.code} ${e22?.message} (line ${lineOf(MIG22, e22?.position)})`).toBeNull();
       const e23 = await pgError(fresh.exec(MIG23));
       expect(e23, `0023_two_week_window.sql failed: ${e23?.code} ${e23?.message} (line ${lineOf(MIG23, e23?.position)})`).toBeNull();
+      const e24 = await pgError(fresh.exec(MIG24));
+      expect(e24, `0024_postielky.sql failed: ${e24?.code} ${e24?.message} (line ${lineOf(MIG24, e24?.position)})`).toBeNull();
       const fns =(await fresh.query<Row>("select proname from pg_proc where pronamespace = 'public'::regnamespace order by 1")).rows.map((r) => r.proname);
       expect(fns).toEqual(expect.arrayContaining(['today_ba', 'is_admin', 'is_active_user', 'handle_new_user', 'sync_upsert_package', 'sync_set_lifecycle', 'pack_package', 'unpack_package', 'set_note', 'toggle_check', 'save_settings', 'admin_set_profile', 'acquire_lock', 'run_retention', 'increment_not_found', 'add_board_note', 'remove_board_note', 'edit_board_note']));
     } finally {
@@ -224,6 +227,7 @@ beforeAll(async () => {
   await db.exec(MIG20);
   await db.exec(MIG22);
   await db.exec(MIG23);
+  await db.exec(MIG24);
   await db.exec('set check_function_bodies = on');
   todayBa = (await one('select public.today_ba()::text as d')).d as string;
 });
@@ -1229,6 +1233,74 @@ describe('delivery_requests (0019): Pre Angeliku and Vyúčtovanie', () => {
     await db.exec('set role authenticated');
     try {
       expect((await pgError(q("insert into public.delivery_requests (date, listing_id, listing_name, text, author_name) values (current_date, 'dl-1', 'x', 'x', 'x')")))?.code).toBe('42501');
+    } finally {
+      await db.exec('reset role');
+    }
+  });
+});
+
+describe('crib_loans (0024): Postieľky', () => {
+  const d = (n: number) => {
+    const x = new Date(`${todayBa}T12:00:00Z`);
+    x.setUTCDate(x.getUTCDate() + n);
+    return x.toISOString().slice(0, 10);
+  };
+  const ALL = ['postielka', 'matrac', 'plachta', 'paplon', 'vankus', 'obliecky'];
+  const add = (flat: string, from: number, to: number, sets: number) =>
+    one('select public.add_crib_loan($1, $2::date, $3::date, $4, $5, $6) as r', [flat, d(from), d(to), sets, 'dieťa 2 roky', randomUUID()]).then((x) => x.r);
+  const step = (id: string, status: string, items: string[] = [], who: string | null = null, missing: string | null = null) =>
+    one('select public.set_crib_status($1, $2, $3::text[], $4, null, $5) as r', [id, status, items, who, missing]).then((x) => x.r);
+
+  it('every active user reports and moves a loan; 5 cots at most; the check-out day is free; mattress required; history kept', async () => {
+    await q("insert into public.listings (guesty_id, name, in_scope, fetched_at) values ('cr-1', 'Krib A', true, now()), ('cr-2', 'Krib B', true, now()) on conflict do nothing");
+    const angelika = await newUser('Angelika');
+    await actAs(angelika);
+    const a = await add('cr-1', 100, 104, 3);
+    expect(a.ok).toBe(true);
+    expect(await add('cr-2', 101, 103, 3)).toMatchObject({ ok: false, status: 'no_crib', day: d(101) });
+    // on the check-out day the cots are free again
+    expect((await add('cr-2', 104, 106, 5)).ok).toBe(true);
+    expect(await add('cr-2', 106, 106, 1)).toEqual({ ok: false, status: 'bad_dates' });
+    expect(await add('cr-2', 110, 111, 6)).toEqual({ ok: false, status: 'bad_sets' });
+    expect(await add('no-such', 110, 111, 1)).toEqual({ ok: false, status: 'bad_listing' });
+
+    // no skipping steps; the mattress is never optional
+    expect(await step(a.id, 'on_site', [], 'Max')).toEqual({ ok: false, status: 'bad_step' });
+    expect(await step(a.id, 'prepared', ALL.filter((i) => i !== 'matrac'))).toEqual({ ok: false, status: 'items_missing' });
+    expect(await step(a.id, 'prepared', ALL)).toEqual({ ok: true });
+    expect(await step(a.id, 'on_site', [], '  ')).toEqual({ ok: false, status: 'who_missing' });
+    expect(await step(a.id, 'on_site', [], 'Max')).toEqual({ ok: true });
+    expect(await step(a.id, 'returned', ALL, null, 'vankúš')).toEqual({ ok: true });
+    expect(await one('select status, picked_by, missing from public.crib_loans where id = $1', [a.id])).toEqual({ status: 'returned', picked_by: 'Max', missing: 'vankúš' });
+    expect((await q('select status, actor_name from public.crib_loan_events where loan_id = $1 order by id', [a.id])).map((e) => `${e.status}:${e.actor_name}`)).toEqual([
+      'reported:Angelika', 'prepared:Angelika', 'on_site:Angelika', 'returned:Angelika',
+    ]);
+    // one step back undoes a click
+    expect(await step(a.id, 'on_site')).toEqual({ ok: true });
+    expect((await one('select missing from public.crib_loans where id = $1', [a.id])).missing).toBeNull();
+    await actAs(null);
+  });
+
+  it('a loan continuing another on the same flat only needs the linen (no cot, no mattress)', async () => {
+    const zuzka = await newUser('Zuzka');
+    await actAs(zuzka);
+    const first = await add('cr-1', 200, 203, 1);
+    const next = await add('cr-1', 203, 206, 1);
+    expect(next.ok).toBe(true);
+    expect(await step(next.id, 'prepared', ['plachta', 'paplon', 'vankus', 'obliecky'])).toEqual({ ok: true });
+    // an ordinary loan still needs the whole set
+    expect(await step(first.id, 'prepared', ['plachta', 'paplon', 'vankus', 'obliecky'])).toEqual({ ok: false, status: 'items_missing' });
+    await actAs(null);
+  });
+
+  it('inactive users get nothing; the tables take no direct writes', async () => {
+    const gone = await newUser('Gone', { active: false });
+    await actAs(gone);
+    expect((await pgError(q("select public.add_crib_loan('cr-1', current_date, current_date + 1, 1, null, null)")))?.code).toBe('42501');
+    await actAs(null);
+    await db.exec('set role authenticated');
+    try {
+      expect((await pgError(q("insert into public.crib_loans (listing_id, listing_name, arrival, checkout, sets, author_name) values ('cr-1', 'x', current_date, current_date + 1, 1, 'x')")))?.code).toBe('42501');
     } finally {
       await db.exec('reset role');
     }
