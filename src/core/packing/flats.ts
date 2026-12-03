@@ -64,6 +64,9 @@ export const FLAT_FACTS: Record<string, FlatFacts> = {
     // the small bed takes a small sheet (Martina, 2026-10-21)
     singleSheet: 'small',
     settled: ['beds_insufficient'],
+    // no coffee machine in the flat (Martina, 2026-12-03): no capsules, said in red on every card
+    alert: 'NEDÁVAŤ kapsule do kávy – v byte nie je kávovar.',
+    noCapsules: true,
   },
   // Skalická 3A, Bright (owner, 2026-10-10): 2 small beds + 3 large; full flat = 2 small + 3 large sheets.
   // Martina, 2026-11-24: 3 large + 2 small sheets go with EVERY packing, whatever the guest count

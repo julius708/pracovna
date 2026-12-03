@@ -341,3 +341,12 @@ describe('Antolská, Studio: no dishwasher tablets, no coffee capsules (Martina,
     expect(FLAT_FACTS['6ad9eddc12036300315cbcd3'].alert).toContain('NEBALIŤ tablety do umývačky');
   });
 });
+
+describe('Moyzesova: no coffee machine (Martina, 2026-12-03)', () => {
+  it('packs no capsules whatever Guesty says, and every card says so in red', async () => {
+    const { flatFacts } = await import('@/core/packing');
+    const r = computePackage(pkg({ listing: listing({ guestyId: '694aa0c5b0f9ec001691d05d', beds: { DOUBLE_BED: 3, SINGLE_BED: 1 }, accommodates: 8, laundry: laundry('Paplón veľký: 4\nKapsule: Tchibo Cafissimo') }), next: sameDay(4) }));
+    expect(r.capsules).toEqual([]);
+    expect(flatFacts('694aa0c5b0f9ec001691d05d')?.alert).toBe('NEDÁVAŤ kapsule do kávy – v byte nie je kávovar.');
+  });
+});
