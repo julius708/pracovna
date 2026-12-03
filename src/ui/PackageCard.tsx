@@ -4,14 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { BASE } from '@/lib/base';
 import type { BoardPackage, CleaningStatus, EarlyArrival, EarlyDeparture } from '@/app/_lib/board';
 import type { Viewer } from '@/app/_lib/viewer';
-import { addDays, flatFacts, formatHM, NOTE_MAX_LENGTH, type PackingResult, type WarningCode } from '@/core/packing';
+import { addDays, flatFacts, formatDM, formatHM, weekdayShort, NOTE_MAX_LENGTH, type PackingResult, type WarningCode } from '@/core/packing';
 import { flatAddress } from '@/core/printer/addresses';
+import type { CardCrib } from '@/core/cribs';
 import { LabelButton } from './LabelButton';
 import { countTicked, isTicked } from './ticks';
 import { useTicks } from './useTicks';
 import { bedSummary, capsuleLabel, cheerDone, cleanedLine, childrenBannerParts, duvetText, nextArrivalParts, packedBy, peopleParts, sk, sofaText, warningLine, type TextPart } from '@/core/i18n/sk';
 
 const AV = `${BASE}/assets/angelika.jpg`;
+const cribDay = (d: string) => `${weekdayShort(d)} ${formatDM(d)}`;
 /** Warnings already shown inline (beds line, badge line), so they are not repeated in the red list. */
 const INLINE: WarningCode[] = ['bunk', 'no_duvet_info', 'min_nights_unknown'];
 /** Information for the packer, shown calmly instead of in red. */
@@ -35,6 +37,7 @@ export function PackageCard({
   departure = null,
   noCapsules = false,
   cleaned = null,
+  cribs = [],
   viewer,
   busy,
   cheer,
@@ -50,6 +53,8 @@ export function PackageCard({
   noCapsules?: boolean;
   /** Upratovanie z hlavnej appky: upratovačka je v byte alebo ho dokončila. */
   cleaned?: CleaningStatus | null;
+  /** Cots from "Postieľky" for the guests this card packs for (Martina, 2026-12-03); not counted in the totals. */
+  cribs?: CardCrib[];
   viewer: Viewer;
   busy: boolean;
   cheer: string | null;
@@ -154,6 +159,33 @@ export function PackageCard({
           <b>{sk.extra.from}</b> {r.extra.texts.join(' · ')}
         </div>
       )}
+      {cribs.map((c) => {
+        const l = c.loan;
+        const t = sk.cribs;
+        return (
+          <div key={`${c.kind}-${l.id}`} className={`crib-on-card${c.kind === 'back' ? ' is-back' : ''}`} role="note">
+            <div className="crib-on-card-head">
+              <b>
+                🧸 {c.kind === 'back' ? t.card.back(c.back) : [c.full > 0 ? t.card.full(c.full) : '', c.swap > 0 ? t.card.swap(c.swap) : ''].filter(Boolean).join(' · ')}
+              </b>
+              <span className="crib-status">{t.status[l.status]}</span>
+            </div>
+            <div>
+              {t.dates(cribDay(l.arrival), cribDay(l.checkout))} · {t.setsCount(l.sets)}
+            </div>
+            {l.note && <div>{l.note}</div>}
+            {l.picked_by && <div>{t.pickedBy(l.picked_by, l.picked_on ? cribDay(l.picked_on) : '')}</div>}
+            {l.missing && (
+              <div>
+                <b>{t.missingLabel}</b> {l.missing}
+              </div>
+            )}
+            <a className="crib-on-card-link" href={`${BASE}/postielky`}>
+              {t.card.open}
+            </a>
+          </div>
+        );
+      })}
       {r.private && <div className="privbar">{sk.privateBanner}</div>}
       {changed && <div className="changed">{sk.changedAfterPacking}</div>}
       {otherWarnings.length > 0 && (

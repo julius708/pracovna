@@ -333,6 +333,13 @@ export const sk = {
     history: 'História',
     status: { reported: 'Nahlásené', prepared: 'Pripravené', on_site: 'Na byte', returned: 'Vrátené', removed: 'Zrušené' } as Record<string, string>,
     missingLabel: 'Chýba:',
+    /** The line on a flat's packing card (Martina, 2026-12-03). */
+    card: {
+      full: (n: number) => `+ ${n}× postieľka s matracom (plachta, paplón, vankúš, obliečky)`,
+      swap: (n: number) => `Výmena prádla na postieľku: ${n}× plachta, paplón, vankúš, obliečky (postieľka ostáva na byte)`,
+      back: (n: number) => `Priniesť späť: ${n}× postieľka s matracom a prádlom (check-out)`,
+      open: 'Otvoriť v Postieľkach →',
+    },
   },
   /** Notes written ahead for a later day (Martina, 2026-11-20). */
   ahead: {

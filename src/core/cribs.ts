@@ -180,3 +180,38 @@ export function cribLists(loans: readonly CribLoan[], today: Ymd): CribLists {
   out.missing.sort((a, b) => b.checkout.localeCompare(a.checkout));
   return out;
 }
+
+/** A cot for the packing card: what goes out to the flat, or what comes back from it. */
+export interface CardCrib {
+  loan: CribLoan;
+  /** 'out': the next guests get it (pack it); 'back': the guests leave, the cleaner brings it back. */
+  kind: 'out' | 'back';
+  /** New sets going out: cot + mattress + linen. */
+  full: number;
+  /** Sets already in the flat: linen only. */
+  swap: number;
+  /** Sets to bring back to the office ('back'). */
+  back: number;
+}
+
+/**
+ * The cots a flat's packing card shows (Martina, 2026-12-03: the same as the
+ * "Postieľky" screen): loans of that flat arriving on the card's day or on the next
+ * guests' check-in day, and loans checking out on the card's day (bring back).
+ * Not removed, not back yet.
+ */
+export function cribsForCard(loans: readonly CribLoan[], listingId: string, cardDate: Ymd, nextArrival: Ymd | null): CardCrib[] {
+  const out: CardCrib[] = [];
+  for (const l of loans) {
+    if (l.listing_id !== listingId) continue;
+    if (l.status !== 'returned' && l.checkout === cardDate) {
+      const back = setsToReturn(l, loans);
+      if (back > 0) out.push({ loan: l, kind: 'back', full: 0, swap: 0, back });
+    }
+    if (l.status !== 'returned' && (l.arrival === cardDate || (nextArrival !== null && l.arrival === nextArrival))) {
+      const swap = carriedSets(l, loans);
+      out.push({ loan: l, kind: 'out', full: l.sets - swap, swap, back: 0 });
+    }
+  }
+  return out;
+}

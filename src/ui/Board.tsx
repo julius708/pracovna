@@ -7,7 +7,8 @@ import type { BoardData, BoardNote, BoardPackage, EarlyArrival, EarlyDeparture }
 import { cleaningInfoFlats, type CleaningRequest } from '@/app/_lib/cleaning';
 import type { DeliveryRequest } from '@/app/_lib/delivery';
 import type { Viewer } from '@/app/_lib/viewer';
-import { addDays, formatDM } from '@/core/packing';
+import { addDays, formatDM, type PackingResult } from '@/core/packing';
+import { cribsForCard } from '@/core/cribs';
 import { CLEANING_AHEAD_DAYS, NOTE_AHEAD_DAYS } from '@/app/_lib/ahead';
 import { dayLabel, dayWord, packedOf, sk } from '@/core/i18n/sk';
 import { useRouter } from 'next/navigation';
@@ -774,6 +775,7 @@ export function Board({ initial, viewer }: { initial: BoardData; viewer: Viewer 
             departure={departureFor(data.departures, p)}
             noCapsules={data.noCapsules.includes(p.listing_id)}
             cleaned={cleanedFor(data.cleaned, p)}
+            cribs={cribsForCard(data.cribs ?? [], p.listing_id, p.date, (p.computed_items as PackingResult).next?.date ?? null)}
             viewer={viewer}
             busy={busy.has(p.id)}
             cheer={cheer?.id === p.id ? cheer.msg : null}

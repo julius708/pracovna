@@ -9,6 +9,7 @@ import { createRepoFromEnv } from '@/sync/context';
 import { DELIVERY_COLUMNS, type DeliveryRequest } from './delivery';
 import { CLEANING_REQUEST_COLUMNS, cleaningRights, type CleaningData, type CleaningRequest } from './cleaning';
 import { supabaseConfigured, type Viewer } from './viewer';
+import type { CribLoan } from '@/core/cribs';
 
 /** The subset of a package the board renders. */
 export interface BoardPackage {
@@ -122,6 +123,8 @@ export interface BoardData {
   noCapsules: string[];
   /** Stav upratovania bytov z hlavnej appky; prázdny, kým tam upratovanie nebeží. */
   cleaned: CleaningStatus[];
+  /** "Postieľky" around the board days (Martina, 2026-12-03): the packing card mentions the cots of its flat. */
+  cribs: CribLoan[];
   status: { lastOkSyncAt: string | null; consecutiveFailures: number };
   /** ISO instant the data was read on the server. */
   loadedAt: string;
@@ -158,6 +161,7 @@ export async function loadBoard(viewer: Viewer): Promise<BoardData> {
     const status = (st.data ?? {}) as { last_ok_sync_at?: string | null; consecutive_failures?: number };
     const cleaning = await loadCleaning(db, dates, addDays(today, CLEANING_AHEAD_DAYS));
     const cleaned = await loadCleanedStatus(db, dates);
+    const cribs = await loadBoardCribs(db, dates);
     const dv = await db.from('delivery_requests').select(DELIVERY_COLUMNS).in('date', dates as Ymd[]).is('removed_at', null).order('created_at');
     if (dv.error) throw new Error(`delivery_requests: ${dv.error.message}`);
     return {
@@ -173,6 +177,7 @@ export async function loadBoard(viewer: Viewer): Promise<BoardData> {
       cleaning,
       deliveries: ((dv.data ?? []) as DeliveryRequest[]).map((r) => ({ ...r, date: String(r.date).slice(0, 10) })),
       cleaned,
+      cribs,
       status: { lastOkSyncAt: status.last_ok_sync_at ?? null, consecutiveFailures: status.consecutive_failures ?? 0 },
       loadedAt,
       live: true,
@@ -232,10 +237,33 @@ export async function loadBoard(viewer: Viewer): Promise<BoardData> {
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((r) => ({ id: r.id, date: r.date, listing_id: r.listing_id, listing_name: r.listing_name, text: r.text, author: r.author, author_name: r.author_name, created_at: r.created_at, delivered_at: r.delivered_at, delivered_by_name: r.delivered_by_name })),
     cleaned: [],
+    cribs: ((repo as MemoryRepo).cribLoans ?? [])
+      .filter((l) => !l.removed_at && l.status !== 'returned' && l.checkout >= addDays(dates[0], -1) && l.arrival <= addDays(dates[dates.length - 1], 31))
+      .map((l): CribLoan => ({ id: l.id, listing_id: l.listing_id, listing_name: l.listing_name, arrival: l.arrival, checkout: l.checkout, sets: l.sets, note: l.note, status: l.status, picked_by: l.picked_by, picked_on: l.picked_on, missing: l.missing, author_name: l.author_name, created_at: l.created_at })),
     status: { lastOkSyncAt: lastOk, consecutiveFailures: failures ?? 0 },
     loadedAt,
     live: false,
   };
+}
+
+/**
+ * "Postieľky" for the packing cards (migration 0024): loans not back yet around the
+ * board days (a month past the last one, for the next guests' arrival). Never breaks
+ * the board: on any error the cards simply say nothing about cots.
+ */
+async function loadBoardCribs(db: { from: ServerDb['from'] }, dates: readonly Ymd[]): Promise<CribLoan[]> {
+  try {
+    const r = await db
+      .from('crib_loans')
+      .select('id, listing_id, listing_name, arrival, checkout, sets, note, status, picked_by, picked_on, missing, author_name, created_at')
+      .neq('status', 'returned')
+      .gte('checkout', addDays(dates[0], -1))
+      .lte('arrival', addDays(dates[dates.length - 1], 31));
+    if (r.error || !r.data) return [];
+    return (r.data as CribLoan[]).map((l) => ({ ...l, arrival: String(l.arrival).slice(0, 10), checkout: String(l.checkout).slice(0, 10) }));
+  } catch {
+    return [];
+  }
 }
 
 /**

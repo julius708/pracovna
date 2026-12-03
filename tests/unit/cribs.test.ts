@@ -17,6 +17,7 @@ import {
   requiredItems,
   setsToReturn,
   usedOn,
+  cribsForCard,
   type CribLoan,
 } from '@/core/cribs';
 
@@ -140,5 +141,26 @@ describe('the screen lists', () => {
     const l = cribLists([first, next], TODAY);
     expect(l.toReturn).toEqual([]);
     expect(l.toPrepare.map((x) => x.id)).toEqual([next.id]);
+  });
+});
+
+describe('the flat\'s packing card shows its cots (Martina, 2026-12-03)', () => {
+  it('next guests on the check-out day: 1 cot stays (linen swap), 1 more goes out complete, nothing comes back', () => {
+    const out = loan('F', '2026-12-05', '2026-12-08', 2);
+    const back = loan('F', '2026-11-30', '2026-12-05', 1, { status: 'on_site', picked_by: 'Max' });
+    const other = loan('G', '2026-12-05', '2026-12-08', 1);
+    expect(cribsForCard([out, back, other], 'F', '2026-12-05', '2026-12-05').map((c) => [c.kind, c.loan.id, c.full, c.swap, c.back])).toEqual([['out', out.id, 1, 1, 0]]);
+  });
+
+  it('nothing to bring back when the cot stays; next guests later than the card day still show', () => {
+    const first = loan('H', '2026-11-30', '2026-12-05', 1, { status: 'on_site' });
+    const later = loan('K', '2026-12-09', '2026-12-12', 1);
+    const leaving = loan('K', '2026-12-01', '2026-12-05', 1, { status: 'on_site' });
+    expect(cribsForCard([first], 'H', '2026-12-05', null).map((c) => [c.kind, c.back])).toEqual([['back', 1]]);
+    expect(cribsForCard([later, leaving], 'K', '2026-12-05', '2026-12-09').map((c) => [c.kind, c.loan.id])).toEqual([
+      ['out', later.id],
+      ['back', leaving.id],
+    ]);
+    expect(cribsForCard([later], 'K', '2026-12-05', null)).toEqual([]);
   });
 });
