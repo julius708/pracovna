@@ -337,7 +337,7 @@ export const sk = {
     /** Cots past check-out not ticked back yet (Martina, 2026-12-03). */
     reminder: {
       title: (n: number) => `Odklikni vrátenie ${n === 1 ? 'postieľky' : 'postieliek'} (${n})`,
-      hint: 'Over s upratovačom, či postieľku priniesol späť do práčovne, a potom ju v Postieľkach odklikni ako Vrátenú.',
+      hint: 'Over s upratovačom, či postieľku priniesol späť do práčovne, a potom ju v Postieľkach odklikni ako Vrátenú. Odkliknúť môže Angelika aj ktokoľvek zo zákazníckeho servisu.',
       line: (sets: number, day: string) => `${sets}× · check-out ${day}`,
       who: (name: string) => `odniesol(a) ${name}`,
       late: 'check-out prešiel!',
