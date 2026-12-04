@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BASE } from '@/lib/base';
-import { addBoardNoteAction, addBoardReplyAction, addCleaningReplyAction, addCleaningRequestAction, addDeliveryAction, removeDeliveryAction, setDeliveredAction, addEarlyArrivalAction, addEarlyDepartureAction, checkAction, editBoardNoteAction, noteAction, packAction, removeBoardNoteAction, removeCleaningRequestAction, editCleaningRequestAction, removeEarlyArrivalAction, setCleaningDoneAction, removeEarlyDepartureAction, unpackAction, type ActionResult } from '@/app/_lib/actions';
+import { addBoardNoteAction, addBoardReplyAction, addDeliveryAction, removeDeliveryAction, setDeliveredAction, addEarlyArrivalAction, addEarlyDepartureAction, checkAction, editBoardNoteAction, noteAction, packAction, removeBoardNoteAction, removeEarlyArrivalAction, removeEarlyDepartureAction, unpackAction, type ActionResult } from '@/app/_lib/actions';
 import type { BoardData, BoardNote, BoardPackage, EarlyArrival, EarlyDeparture } from '@/app/_lib/board';
-import { cleaningInfoFlats, type CleaningRequest } from '@/app/_lib/cleaning';
+import { cleaningInfoFlats } from '@/app/_lib/cleaning';
 import type { DeliveryRequest } from '@/app/_lib/delivery';
 import type { Viewer } from '@/app/_lib/viewer';
 import { addDays, formatDM, type PackingResult } from '@/core/packing';
 import { cribsForCard } from '@/core/cribs';
 import { CribReturnReminder } from './CribReturnReminder';
-import { CLEANING_AHEAD_DAYS, NOTE_AHEAD_DAYS } from '@/app/_lib/ahead';
+import { NOTE_AHEAD_DAYS } from '@/app/_lib/ahead';
 import { dayLabel, dayWord, packedOf, sk } from '@/core/i18n/sk';
 import { useRouter } from 'next/navigation';
 import { newActionId } from './action-id';
@@ -69,7 +69,6 @@ export function Board({ initial, viewer }: { initial: BoardData; viewer: Viewer 
   const [noteBusy, setNoteBusy] = useState(false);
   const [arrivalBusy, setArrivalBusy] = useState(false);
   const [departureBusy, setDepartureBusy] = useState(false);
-  const [cleaningBusy, setCleaningBusy] = useState(false);
   const [deliveryBusy, setDeliveryBusy] = useState(false);
   /** Early arrivals this device removed itself: no "odstránený" notice for them. */
   const ownArrivalIds = useRef(new Set<string>());
@@ -391,73 +390,6 @@ export function Board({ initial, viewer }: { initial: BoardData; viewer: Viewer 
     }
   };
 
-  /** "Info pre upratovačov": a message (or a reply) for the cleaners on the selected day; true when saved. */
-  const saveCleaning = async (temp: CleaningRequest, call: () => Promise<ActionResult>, failText: string): Promise<boolean> => {
-    setCleaningBusy(true);
-    setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: [...d.cleaning.requests, temp] } }));
-    let res: ActionResult;
-    try {
-      res = await track(call);
-    } catch {
-      res = { ok: false, error: 'failed' };
-    }
-    setCleaningBusy(false);
-    if (res.ok) {
-      if (res.id) setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: d.cleaning.requests.map((x) => (x.id === temp.id ? { ...x, id: res.id as string } : x)) } }));
-      void refresh();
-      return true;
-    }
-    setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: d.cleaning.requests.filter((x) => x.id !== temp.id) } }));
-    showToast(res.error === 'unauthorized' ? sk.toasts.noPermission : res.status === 'removed' ? sk.cleaning.gone : failText);
-    return false;
-  };
-
-  const cleaningTemp = (over: Partial<CleaningRequest>): CleaningRequest => ({
-    id: `temp-${newActionId()}`,
-    date,
-    listing_id: null,
-    listing_name: null,
-    text: '',
-    author: viewer.id,
-    author_name: viewer.name,
-    created_at: new Date().toISOString(),
-    parent_id: null,
-    done_at: null,
-    done_by_name: null,
-    ...over,
-  });
-
-  /** A message for the shown day, or (Martina, 2026-11-20) written ahead for another day. */
-  const addCleaning = async (text: string, day: string | null = null) => {
-    const on = day ?? date;
-    const ok = await saveCleaning(cleaningTemp({ text, date: on }), () => addCleaningRequestAction(on, null, text, newActionId()), sk.cleaning.notSaved);
-    if (ok && on !== date) showToast(sk.ahead.savedFor(extraDayLabel(on)));
-    return ok;
-  };
-
-  const replyCleaning = (parent: CleaningRequest, text: string) =>
-    saveCleaning(cleaningTemp({ date: parent.date, listing_id: parent.listing_id, listing_name: parent.listing_name, parent_id: parent.id, text }), () => addCleaningReplyAction(parent.id, text, newActionId()), sk.cleaning.replyNotSaved);
-
-  /** Ticks a message as done (or takes it back); the change shows at once and is undone when it fails. */
-  const tickCleaning = async (r: CleaningRequest, done: boolean) => {
-    const before = data.cleaning.requests;
-    setCleaningBusy(true);
-    setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: d.cleaning.requests.map((x) => (x.id === r.id ? { ...x, done_at: done ? new Date().toISOString() : null, done_by_name: done ? viewer.name : null } : x)) } }));
-    let res: ActionResult;
-    try {
-      res = await track(() => setCleaningDoneAction(r.id, done));
-    } catch {
-      res = { ok: false, error: 'failed' };
-    }
-    setCleaningBusy(false);
-    if (res.ok) {
-      void refresh();
-    } else {
-      setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: before } }));
-      showToast(res.error === 'unauthorized' ? sk.toasts.noPermission : sk.cleaning.notDone);
-    }
-  };
-
   /** "Pre Angeliku": items for a flat on the selected day; true when saved. */
   const addDelivery = async (listingId: string, text: string): Promise<boolean> => {
     const temp: DeliveryRequest = { id: `temp-${newActionId()}`, date, listing_id: listingId, listing_name: data.listings.find((l) => l.id === listingId)?.name ?? listingId, text, author: viewer.id, author_name: viewer.name, created_at: new Date().toISOString(), delivered_at: null, delivered_by_name: null };
@@ -516,44 +448,6 @@ export function Board({ initial, viewer }: { initial: BoardData; viewer: Viewer 
     } else {
       setData((d) => ({ ...d, deliveries: before }));
       showToast(res.status === 'not_author' ? sk.delivery.notAuthor : res.error === 'unauthorized' ? sk.toasts.noPermission : sk.delivery.notRemoved);
-    }
-  };
-
-  const removeCleaning = async (r: CleaningRequest) => {
-    const before = data.cleaning.requests;
-    setCleaningBusy(true);
-    setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: d.cleaning.requests.filter((x) => x.id !== r.id && x.parent_id !== r.id) } }));
-    let res: ActionResult;
-    try {
-      res = await track(() => removeCleaningRequestAction(r.id));
-    } catch {
-      res = { ok: false, error: 'failed' };
-    }
-    setCleaningBusy(false);
-    if (res.ok) {
-      void refresh();
-    } else {
-      setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: before } }));
-      showToast(res.status === 'not_author' ? sk.cleaning.notAuthor : res.error === 'unauthorized' ? sk.toasts.noPermission : sk.cleaning.notRemoved);
-    }
-  };
-
-  const editCleaning = async (r: CleaningRequest, text: string) => {
-    const before = data.cleaning.requests;
-    setCleaningBusy(true);
-    setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: d.cleaning.requests.map((x) => (x.id === r.id ? { ...x, text, edited_at: new Date().toISOString() } : x)) } }));
-    let res: ActionResult;
-    try {
-      res = await track(() => editCleaningRequestAction(r.id, text));
-    } catch {
-      res = { ok: false, error: 'failed' };
-    }
-    setCleaningBusy(false);
-    if (res.ok) {
-      void refresh();
-    } else {
-      setData((d) => ({ ...d, cleaning: { ...d.cleaning, requests: before } }));
-      showToast(res.status === 'not_author' ? sk.cleaning.notAuthorEdit : res.status === 'removed' ? sk.cleaning.gone : res.error === 'unauthorized' ? sk.toasts.noPermission : sk.cleaning.notEdited);
     }
   };
 
@@ -709,25 +603,7 @@ export function Board({ initial, viewer }: { initial: BoardData; viewer: Viewer 
 
       {/* the cleaners' box sits right above the packing section, for the same day (Martina, 2026-10-30) */}
       {data.cleaning.rights.read && (
-        <CleaningInfo
-          dayTitle={`${dayWord(sel, date)} ${formatDM(date)}`}
-          flats={cleaningInfoFlats(data.packages, data.cleaning.info, date)}
-          requests={data.cleaning.requests.filter((r) => r.date === date)}
-          rights={data.cleaning.rights}
-          viewer={viewer}
-          now={now}
-          busy={cleaningBusy}
-          onAdd={addCleaning}
-          extraLine={(t, listingId, d) => extraNoteLine(t, d, listingId, data.listings, data.dates, extraDayLabel)}
-          planned={data.cleaning.requests.filter((r) => r.date > lastDay)}
-          aheadMin={data.today}
-          aheadMax={addDays(data.today, CLEANING_AHEAD_DAYS)}
-          dayLabelOf={extraDayLabel}
-          onReply={replyCleaning}
-          onEdit={(r, t) => void editCleaning(r, t)}
-          onTick={(r, done) => void tickCleaning(r, done)}
-          onRemove={(r) => void removeCleaning(r)}
-        />
+        <CleaningInfo dayTitle={`${dayWord(sel, date)} ${formatDM(date)}`} flats={cleaningInfoFlats(data.packages, data.cleaning.info, date)} />
       )}
 
       {/* "Pre Angeliku" right above the packing section, for the same day (Martina, 2026-11-09) */}

@@ -372,7 +372,7 @@ export const sk = {
   /** "Info pre upratovačov": the grey box above the packing section (Martina, 2026-10-30). */
   cleaning: {
     title: 'Info pre upratovačov',
-    intro: 'Všetky informácie pre upratovačov na daný deň píšte sem.',
+    intro: 'Stále informácie k bytom z Guesty (pole INFO PRE UPRATOVAČOV). Všetko ostatné pre upratovačov píšte do Dôležité info.',
     guestyLabel: 'Stále info z Guesty',
     requestsLabel: 'Na tento deň',
     noRequests: 'Na tento deň zatiaľ nič.',
